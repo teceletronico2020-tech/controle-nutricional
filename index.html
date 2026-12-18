@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Controle Nutricional</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: #0f172a; color: #f8fafc; padding: 16px; }
+    .container { max-width: 560px; margin: 0 auto; }
+    h1 { font-size: 1.4rem; margin: 0 0 14px; color: #38bdf8; text-align: center; }
+    h2 { font-size: 1rem; margin: 0 0 12px; color: #e2e8f0; }
+
+    /* Abas de navegação */
+    .tabs {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+      margin-bottom: 14px; background: #1e293b; padding: 6px;
+      border-radius: 12px; border: 1px solid #334155;
+    }
+    .tab-btn {
+      padding: 10px; border: none; border-radius: 8px; font-size: 0.9rem;
+      font-weight: 600; cursor: pointer; background: transparent; color: #94a3b8;
+    }
+    .tab-btn.active { background: #0284c7; color: #ffffff; }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    .card {
+      background: #1e293b; border-radius: 12px; padding: 16px;
+      margin-bottom: 14px; border: 1px solid #334155;
+    }
+
+    /* Resumo calórico + macros no topo */
+    .kcal-banner {
+      background: #0f172a; border: 1px solid #334155; border-radius: 10px;
+      padding: 12px; margin-bottom: 10px; text-align: center;
+    }
+    .kcal-main { font-size: 1.5rem; font-weight: 800; color: #38bdf8; }
+    .kcal-sub { font-size: 0.78rem; color: #94a3b8; margin-top: 2px; }
+
+    .macros-grid {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; text-align: center;
+    }
+    .stat-box { background: #0f172a; padding: 10px 6px; border-radius: 8px; }
+    .stat-val { font-size: 1.05rem; font-weight: 700; color: #38bdf8; }
+    .stat-sub { font-size: 0.7rem; color: #94a3b8; margin-top: 2px; }
+    .stat-lbl { font-size: 0.75rem; color: #cbd5e1; margin-top: 4px; font-weight: 600; }
+
+    .diario-grid {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; text-align: center;
+    }
+
+    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .peso-row { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: end; }
+    label { display: block; font-size: 0.82rem; color: #cbd5e1; margin-bottom: 4px; }
+    input, select {
+      width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid #475569;
+      background: #0f172a; color: #f8fafc; font-size: 0.95rem; margin-bottom: 10px;
+    }
+    .peso-row input { margin-bottom: 0; }
+    button {
+      width: 100%; padding: 11px; border: none; border-radius: 8px; font-size: 0.95rem;
+      font-weight: 600; cursor: pointer; background: #0284c7; color: #fff;
+    }
+    .btn-add-peso {
+      width: auto; padding: 10px 14px; background: #16a34a; white-space: nowrap;
+    }
+    button:active { opacity: 0.85; }
+    .btn-sec { background: #334155; margin-top: 10px; font-size: 0.85rem; }
+    .hint { font-size: 0.75rem; color: #94a3b8; margin: -4px 0 10px; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    th, td { padding: 9px 6px; text-align: left; border-bottom: 1px solid #334155; }
+    th { color: #94a3b8; font-weight: 600; font-size: 0.8rem; }
+    tr:last-child td { border-bottom: none; }
+    .btn-del {
+      width: auto; padding: 4px 8px; background: #991b1b; font-size: 0.75rem; border-radius: 6px;
+    }
+    .empty { color: #94a3b8; font-size: 0.85rem; text-align: center; padding: 12px 0; }
+
+    /* Histórico diário de calorias */
+    .dia-bloco {
+      background: #0f172a; border: 1px solid #334155; border-radius: 10px;
+      padding: 12px; margin-bottom: 10px;
+    }
+    .dia-bloco:last-child { margin-bottom: 0; }
+    .dia-header {
+      display: flex; justify-content: space-between; align-items: center;
+      padding-bottom: 8px; margin-bottom: 8px; border-bottom: 1px solid #1e293b;
+      font-size: 0.9rem;
+    }
+    .dia-total { font-weight: 700; color: #38bdf8; }
+    .item-caloria {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 6px 0; font-size: 0.85rem; gap: 8px;
+    }
+    .item-desc { color: #e2e8f0; }
+    .item-meta { color: #94a3b8; font-size: 0.75rem; }
+
+    @media (max-width: 440px) {
+      .macros-grid { grid-template-columns: repeat(2, 1fr); }
+      .row-2 { grid-template-columns: 1fr; gap: 0; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Controle Nutricional</h1>
+
+    <!-- Abas -->
+    <div class="tabs">
+      <button class="tab-btn active" id="tabBtnResumo" onclick="trocarAba('resumo')">
+        Resumo &amp; Peso
+      </button>
+      <button class="tab-btn" id="tabBtnCalorias" onclick="trocarAba('calorias')">
+        Consumo Calórico
+      </button>
+    </div>
+
+    <!-- ABA 1: RESUMO (CALORIAS IDEAIS + MACROS + DADOS + HISTÓRICO DE PESO) -->
+    <div class="tab-panel active" id="panelResumo">
+      <div class="card">
+        <div class="kcal-banner">
+          <div class="kcal-main" id="metaCaloriasTopo">0 kcal / dia</div>
+          <div class="kcal-sub" id="metaCaloriasDetalhe">Meta calórica estimada para o objetivo</div>
+        </div>
+
+        <div class="macros-grid">
+          <div class="stat-box">
+            <div class="stat-val" id="imcVal">0.0</div>
+            <div class="stat-sub" id="imcClass">-</div>
+            <div class="stat-lbl">IMC</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-val" id="protVal" style="color:#4ade80">0g</div>
+            <div class="stat-sub" id="protRule">0.0 g/kg</div>
+            <div class="stat-lbl">Proteína</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-val" id="carbVal" style="color:#38bdf8">0g</div>
+            <div class="stat-sub" id="carbRule">0.0 g/kg</div>
+            <div class="stat-lbl">Carbo</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-val" id="gordVal" style="color:#fbbf24">0g</div>
+            <div class="stat-sub" id="gordRule">0.0 g/kg</div>
+            <div class="stat-lbl">Gordura</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Dados do aluno / perfil e registro de peso -->
+      <div class="card">
+        <label for="nomeAluno">Nome</label>
+        <input type="text" id="nomeAluno" placeholder="Ex: Carlos Eduardo" oninput="salvarPerfil()" />
+
+        <div class="row-2">
+          <div>
+            <label for="altura">Altura (m)</label>
+            <input type="number" id="altura" step="0.01" min="0.5" max="2.5" placeholder="Ex: 1.75" oninput="salvarPerfil()" />
+          </div>
+          <div>
+            <label for="idade">Idade</label>
+            <input type="number" id="idade" min="1" max="120" placeholder="Ex: 28" oninput="salvarPerfil()" />
+          </div>
+        </div>
+
+        <label for="objetivo">Objetivo (definido no 1º registro)</label>
+        <select id="objetivo" onchange="tratarMudancaObjetivo()">
+          <option value="perda">Perda de peso</option>
+          <option value="manter">Manter peso</option>
+          <option value="ganhar">Ganhar massa</option>
+        </select>
+        <div class="hint" id="objetivoHint">Objetivo bloqueado após o 1º registro; use "Restaurar anotações" para redefinir.</div>
+
+        <label for="pesoAtual">Peso Atual (kg)</label>
+        <div class="peso-row">
+          <input type="number" id="pesoAtual" step="0.1" min="1" max="400" placeholder="Ex: 78.5" />
+          <button class="btn-add-peso" onclick="registrarPeso()">+ Peso</button>
+        </div>
+      </div>
+
+      <!-- Histórico de registro de pesos -->
+      <div class="card">
+        <h2>Histórico de Registros de Pesos</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>Data</th>
+              <th>Peso</th>
+              <th>IMC</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="historicoBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ABA 2: CONTROLE DIÁRIO DE CONSUMO CALÓRICO -->
+    <div class="tab-panel" id="panelCalorias">
+      <div class="card">
+        <div class="diario-grid">
+          <div class="stat-box">
+            <div class="stat-val" id="diarioMeta">0</div>
+            <div class="stat-lbl">Meta (kcal)</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-val" id="diarioConsumido" style="color:#4ade80">0</div>
+            <div class="stat-lbl">Hoje (kcal)</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-val" id="diarioSaldo" style="color:#fbbf24">0</div>
+            <div class="stat-lbl" id="diarioSaldoLbl">Restante</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Registrar Consumo Calórico</h2>
+        <div class="row-2">
+          <div>
+            <label for="caloriasConsumidas">Calorias Consumidas (kcal)</label>
+            <input type="number" id="caloriasConsumidas" min="1" max="10000" placeholder="Ex: 450" />
+          </div>
+          <div>
+            <label for="dataConsumo">Data</label>
+            <input type="date" id="dataConsumo" />
+          </div>
+        </div>
+
+        <label for="descricaoConsumo">Refeição / Observação (opcional)</label>
+        <input type="text" id="descricaoConsumo" placeholder="Ex: Almoço - frango, arroz e salada" />
+
+        <button onclick="registrarCalorias()">Adicionar Consumo</button>
+      </div>
+
+      <div class="card">
+        <h2>Histórico Diário de Consumo Calórico</h2>
+        <div id="historicoCalorias"></div>
+      </div>
+    </div>
+
+    <!-- Rodapé comum para restaurar todas as anotações -->
+    <div class="card">
+      <button class="btn-sec" style="margin-top:0;" onclick="restaurarAnotacoes()">Restaurar anotações</button>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "controle_nutricional_v2";
+
+    const REGRAS_OBJETIVO = {
+      perda:  { prot: 2.0, carb: 2.0, gord: 0.8, fatorCal: 0.85, label: "Perda de peso" },
+      manter: { prot: 1.6, carb: 3.0, gord: 1.0, fatorCal: 1.00, label: "Manter peso" },
+      ganhar: { prot: 1.8, carb: 4.5, gord: 1.0, fatorCal: 1.15, label: "Ganhar massa" }
+    };
+
+    const estadoPadrao = {
+      abaAtiva: "resumo",
+      nome: "",
+      altura: "",
+      idade: "",
+      objetivo: "manter",
+      objetivoTravado: false,
+      historico: [],
+      consumos: []
+    };
+
+    function hojeISO() {
+      const agora = new Date();
+      const ano = agora.getFullYear();
+      const mes = String(agora.getMonth() + 1).padStart(2, "0");
+      const dia = String(agora.getDate()).padStart(2, "0");
+      return `${ano}-${mes}-${dia}`;
+    }
+
+    function formatarDataISO(isoStr) {
+      if (!isoStr || !isoStr.includes("-")) return isoStr || "";
+      const [ano, mes, dia] = isoStr.split("-");
+      return `${dia}/${mes}/${ano}`;
+    }
+
+    function carregarEstado() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          return {
+            ...estadoPadrao,
+            ...parsed,
+            historico: Array.isArray(parsed.historico) ? parsed.historico : [],
+            consumos: Array.isArray(parsed.consumos) ? parsed.consumos : []
+          };
+        }
+      } catch (e) {}
+      return { ...estadoPadrao, historico: [], consumos: [] };
+    }
+
+    function salvarEstado() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(estado));
+    }
+
+    let estado = carregarEstado();
+
+    function trocarAba(aba) {
+      estado.abaAtiva = aba;
+      salvarEstado();
+
+      const isResumo = aba === "resumo";
+      document.getElementById("tabBtnResumo").classList.toggle("active", isResumo);
+      document.getElementById("tabBtnCalorias").classList.toggle("active", !isResumo);
+      document.getElementById("panelResumo").classList.toggle("active", isResumo);
+      document.getElementById("panelCalorias").classList.toggle("active", !isResumo);
+    }
+
+    function preencherCampos() {
+      document.getElementById("nomeAluno").value = estado.nome || "";
+      document.getElementById("altura").value = estado.altura || "";
+      document.getElementById("idade").value = estado.idade || "";
+      document.getElementById("objetivo").value = estado.objetivo || "manter";
+      document.getElementById("objetivo").disabled = Boolean(estado.objetivoTravado);
+      document.getElementById("objetivoHint").textContent = estado.objetivoTravado
+        ? `Objetivo travado em "${REGRAS_OBJETIVO[estado.objetivo].label}" desde o 1º registro.`
+        : "Escolha perda, manter ou ganhar massa antes de fazer o 1º registro.";
+
+      if (estado.historico.length > 0) {
+        document.getElementById("pesoAtual").value = estado.historico[0].peso;
+      } else {
+        document.getElementById("pesoAtual").value = "";
+      }
+
+      const campoData = document.getElementById("dataConsumo");
+      if (!campoData.value) {
+        campoData.value = hojeISO();
+      }
+    }
+
+    function salvarPerfil() {
+      estado.nome = document.getElementById("nomeAluno").value;
+      const altRaw = document.getElementById("altura").value;
+      estado.altura = altRaw ? parseFloat(altRaw) : "";
+      const idRaw = document.getElementById("idade").value;
+      estado.idade = idRaw ? parseInt(idRaw, 10) : "";
+      salvarEstado();
+      renderizar();
+    }
+
+    function tratarMudancaObjetivo() {
+      if (estado.objetivoTravado) return;
+      estado.objetivo = document.getElementById("objetivo").value;
+      salvarEstado();
+      renderizar();
+    }
+
+    function normalizarAlturaMetros(altura) {
+      if (!altura || altura <= 0) return null;
+      return altura > 3 ? altura / 100 : altura;
+    }
+
+    function calcularIMC(peso, altura) {
+      const altMetros = normalizarAlturaMetros(altura);
+      if (!peso || peso <= 0 || !altMetros) return null;
+      return peso / (altMetros * altMetros);
+    }
+
+    function classificarIMC(imc) {
+      if (imc === null) return "-";
+      if (imc < 18.5) return "Abaixo";
+      if (imc < 25) return "Normal";
+      if (imc < 30) return "Sobrepeso";
+      return "Obesidade";
+    }
+
+    function calcularMetaCalorias(peso, altura, idade, objetivoKey) {
+      if (!peso || peso <= 0) return 0;
+      const regra = REGRAS_OBJETIVO[objetivoKey] || REGRAS_OBJETIVO.manter;
+      const altCm = normalizarAlturaMetros(altura) ? normalizarAlturaMetros(altura) * 100 : 170;
+      const anos = idade && idade > 0 ? idade : 25;
+
+      // Estimativa de gasto basal (Mifflin-St Jeor médio) * fator atividade leve/moderada (1.35)
+      const tmbBase = (10 * peso) + (6.25 * altCm) - (5 * anos) - 78;
+      const manutencao = Math.max(1200, Math.round(tmbBase * 1.35));
+      return Math.round(manutencao * regra.fatorCal);
+    }
+
+    function dataHojeFormatada() {
+      return new Date().toLocaleDateString("pt-BR");
+    }
+
+    function registrarPeso() {
+      salvarPerfil();
+      const inputPeso = document.getElementById("pesoAtual");
+      const peso = parseFloat(inputPeso.value);
+      const altura = parseFloat(estado.altura);
+
+      if (isNaN(peso) || peso <= 0 || peso > 400) {
+        alert("Informe um peso atual válido (ex: 75.5).");
+        return;
+      }
+      if (isNaN(altura) || altura <= 0) {
+        alert("Preencha a altura antes de registrar o peso para calcular o IMC.");
+        return;
+      }
+
+      if (estado.historico.length === 0) {
+        estado.objetivo = document.getElementById("objetivo").value;
+        estado.objetivoTravado = true;
+      }
+
+      const imc = calcularIMC(peso, altura);
+      estado.historico.unshift({
+        data: dataHojeFormatada(),
+        peso: Number(peso.toFixed(1)),
+        imc: imc !== null ? Number(imc.toFixed(1)) : null
+      });
+
+      salvarEstado();
+      preencherCampos();
+      renderizar();
+    }
+
+    function removerRegistro(idx) {
+      estado.historico.splice(idx, 1);
+      if (estado.historico.length === 0) {
+        estado.objetivoTravado = false;
+      }
+      salvarEstado();
+      preencherCampos();
+      renderizar();
+    }
+
+    function registrarCalorias() {
+      const inputKcal = document.getElementById("caloriasConsumidas");
+      const inputData = document.getElementById("dataConsumo");
+      const inputDesc = document.getElementById("descricaoConsumo");
+
+      const kcal = parseInt(inputKcal.value, 10);
+      const dataStr = inputData.value || hojeISO();
+      const desc = (inputDesc.value || "").trim() || "Consumo registrado";
+
+      if (isNaN(kcal) || kcal <= 0 || kcal > 15000) {
+        alert("Informe uma quantidade válida de calorias (ex: 450).");
+        return;
+      }
+
+      estado.consumos.unshift({
+        id: Date.now() + "-" + Math.random().toString(36).slice(2, 7),
+        data: dataStr,
+        kcal,
+        descricao: desc
+      });
+
+      salvarEstado();
+      inputKcal.value = "";
+      inputDesc.value = "";
+      renderizar();
+    }
+
+    function removerConsumo(id) {
+      estado.consumos = estado.consumos.filter(item => item.id !== id);
+      salvarEstado();
+      renderizar();
+    }
+
+    function restaurarAnotacoes() {
+      const confirmar = confirm("Deseja restaurar e apagar todas as anotações de peso e consumo calórico?");
+      if (!confirmar) return;
+      estado = { ...estadoPadrao, historico: [], consumos: [] };
+      localStorage.removeItem(STORAGE_KEY);
+      document.getElementById("dataConsumo").value = hojeISO();
+      preencherCampos();
+      trocarAba("resumo");
+      renderizar();
+    }
+
+    function renderizar() {
+      const regra = REGRAS_OBJETIVO[estado.objetivo] || REGRAS_OBJETIVO.manter;
+      const pesoReferencia = estado.historico.length > 0
+        ? estado.historico[0].peso
+        : parseFloat(document.getElementById("pesoAtual").value);
+      const alturaReferencia = parseFloat(estado.altura);
+      const idadeReferencia = parseInt(estado.idade, 10);
+
+      const temPeso = !isNaN(pesoReferencia) && pesoReferencia > 0;
+      const imc = (temPeso && !isNaN(alturaReferencia) && alturaReferencia > 0)
+        ? calcularIMC(pesoReferencia, alturaReferencia)
+        : null;
+
+      const metaKcal = temPeso
+        ? calcularMetaCalorias(pesoReferencia, alturaReferencia, idadeReferencia, estado.objetivo)
+        : 0;
+
+      document.getElementById("metaCaloriasTopo").textContent = `${metaKcal} kcal / dia`;
+      document.getElementById("metaCaloriasDetalhe").textContent = temPeso
+        ? `Estimativa para ${regra.label.toLowerCase()} (com base no peso atual)`
+        : "Preencha ou registre um peso para calcular a média ideal";
+
+      document.getElementById("imcVal").textContent = imc !== null ? imc.toFixed(1) : "0.0";
+      document.getElementById("imcClass").textContent = classificarIMC(imc);
+
+      const protGramas = temPeso ? Math.round(pesoReferencia * regra.prot) : 0;
+      const carbGramas = temPeso ? Math.round(pesoReferencia * regra.carb) : 0;
+      const gordGramas = temPeso ? Math.round(pesoReferencia * regra.gord) : 0;
+
+      document.getElementById("protVal").textContent = `${protGramas}g`;
+      document.getElementById("carbVal").textContent = `${carbGramas}g`;
+      document.getElementById("gordVal").textContent = `${gordGramas}g`;
+
+      document.getElementById("protRule").textContent = `${regra.prot.toFixed(1)} g/kg`;
+      document.getElementById("carbRule").textContent = `${regra.carb.toFixed(1)} g/kg`;
+      document.getElementById("gordRule").textContent = `${regra.gord.toFixed(1)} g/kg`;
+
+      // Tabela histórico de peso
+      const tbody = document.getElementById("historicoBody");
+      tbody.innerHTML = "";
+
+      if (estado.historico.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="4" class="empty">Nenhum peso registrado ainda.</td></tr>`;
+      } else {
+        estado.historico.forEach((item, index) => {
+          const tr = document.createElement("tr");
+          tr.innerHTML = `
+            <td>${item.data}</td>
+            <td>${Number(item.peso).toFixed(1)} kg</td>
+            <td>${item.imc !== null ? Number(item.imc).toFixed(1) : "-"}</td>
+            <td style="text-align:right;"><button class="btn-del" onclick="removerRegistro(${index})">X</button></td>
+          `;
+          tbody.appendChild(tr);
+        });
+      }
+
+      // Resumo diário de calorias (hoje)
+      const hoje = hojeISO();
+      const consumidoHoje = estado.consumos
+        .filter(c => c.data === hoje)
+        .reduce((acc, c) => acc + Number(c.kcal || 0), 0);
+
+      const saldo = metaKcal - consumidoHoje;
+      document.getElementById("diarioMeta").textContent = metaKcal;
+      document.getElementById("diarioConsumido").textContent = consumidoHoje;
+
+      const saldoEl = document.getElementById("diarioSaldo");
+      const saldoLblEl = document.getElementById("diarioSaldoLbl");
+      if (saldo >= 0) {
+        saldoEl.textContent = saldo;
+        saldoEl.style.color = "#fbbf24";
+        saldoLblEl.textContent = "Restante";
+      } else {
+        saldoEl.textContent = `+${Math.abs(saldo)}`;
+        saldoEl.style.color = "#f87171";
+        saldoLblEl.textContent = "Acima da meta";
+      }
+
+      // Histórico diário agrupado por data
+      const histCalEl = document.getElementById("historicoCalorias");
+      histCalEl.innerHTML = "";
+
+      if (estado.consumos.length === 0) {
+        histCalEl.innerHTML = `<div class="empty">Nenhum consumo calórico registrado ainda.</div>`;
+        return;
+      }
+
+      const grupos = {};
+      estado.consumos.forEach(item => {
+        if (!grupos[item.data]) grupos[item.data] = [];
+        grupos[item.data].push(item);
+      });
+
+      const datasOrdenadas = Object.keys(grupos).sort((a, b) => b.localeCompare(a));
+
+      datasOrdenadas.forEach(dataKey => {
+        const itensDia = grupos[dataKey];
+        const totalDia = itensDia.reduce((soma, it) => soma + Number(it.kcal || 0), 0);
+
+        const bloco = document.createElement("div");
+        bloco.className = "dia-bloco";
+
+        let itensHtml = "";
+        itensDia.forEach(it => {
+          itensHtml += `
+            <div class="item-caloria">
+              <div>
+                <div class="item-desc">${it.descricao}</div>
+                <div class="item-meta">${it.kcal} kcal</div>
+              </div>
+              <button class="btn-del" onclick="removerConsumo('${it.id}')">X</button>
+            </div>
+          `;
+        });
+
+        bloco.innerHTML = `
+          <div class="dia-header">
+            <strong>${formatarDataISO(dataKey)}</strong>
+            <span class="dia-total">${totalDia} kcal</span>
+          </div>
+          ${itensHtml}
+        `;
+        histCalEl.appendChild(bloco);
+      });
+    }
+
+    preencherCampos();
+    trocarAba(estado.abaAtiva === "calorias" ? "calorias" : "resumo");
+    renderizar();
+  </script>
+</body>
+</html>
